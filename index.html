@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link
+      rel="icon"
+      href="resources/favicon.ico"
+      type="image/x-icon"
+      sizes="96x96"
+    />
+
+    <title>Guess The Word Game | devChallenges.io</title>
+    <style>
+      :root{
+        --section-bg: #1e293b;
+        --display-cl: #4A5567;
+        --tries-cl: #672171;
+        --tries-fnt: #F2F5F9;
+        --btn-cl: #C951E7;
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Arial, sans-serif; background-image: url(resources/bg-guess-the-word-small.jpg);background-repeat: no-repeat; background-size: cover; background-position: center;}
+      .scrbox { display: flex; flex-direction: column; align-items: center; row-gap: 4vh; padding: 3vh 2vw; min-width: 32rem; background-color: var(--section-bg); border-radius: 10px;}
+      .header { font-size: 2rem; color: var(--btn-cl);}
+      .display { display: flex; align-items: center; justify-content: center; padding: 2vh; background-color: var(--display-cl); width: 100%; height: 5rem; font-size: 3rem; letter-spacing: 0.3rem; text-transform: uppercase; color: var(--tries-fnt); border-radius: 10px; box-shadow:0px 4px 0px rgb(30, 41, 59);}
+      .entries { display: flex; justify-content: center; width: 100%; column-gap: 10px; }
+      .input-box { text-align: center; font-size: 2rem; width: 40px; height: 40px; background: none; border: solid 2px var(--display-cl); color: var(--tries-fnt); border-radius: 10px;}
+      .input-box:focus{ outline-color: var(--btn-cl);}
+      .stats { display: flex; width: 100%; justify-content: space-between; color: var(--tries-fnt);}
+      .try-line{display: flex;}
+      .try-lights {display: flex; align-items: center;column-gap: 5px; margin-left: 5px;}
+      
+      /* Pure indicator lights utility */
+      .light { width: 10px; height: 10px; background-color: var(--btn-cl); border-radius: 50%; }
+      .light.off { background-color: var(--display-cl); }
+
+      .btns { display: flex; column-gap: 5vw; }
+      .btns button { font-size: 16px; width: 100px; height: 35px; cursor: pointer; color: var(--tries-fnt); background-color: var(--btn-cl); border: none; box-shadow: 0px 4px 0px rgba(201, 81, 231, 0.6); border-radius: 10px; transition: all ease-in-out 0.15s;}
+      .btns button:active{scale: 0.98;}
+      .author-info { font-size: 14px; text-align: center; margin-top: 16px; color: rgb(55, 65, 81); color: var(--tries-fnt)}
+      .author-info a { text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="scrbox">
+        <p class="header">Word Scramble</p>
+        <p class="display"></p>
+        <div class="stats">
+          <span class="try-box">
+            <p class="try-line">Tries(<span id="tries">0</span>/5): 
+              <span class="try-lights">
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+                <span class="light"></span>
+              </span></p>
+          </span>
+          <span class="mistake-box">
+            <p id="mistakes">Mistakes: </p>
+          </span>
+        </div>
+        <div class="entries"></div>
+        <div class="btns">
+          <button id="random">Random</button>
+          <button id="reset">Reset</button>
+        </div>
+      </div>
+    </main>
+
+    <div class="author-info">
+      Coded by <a href="#">Denis</a> | Challenge by
+      <a href="https://www.devchallenges.io?ref=challenge" target="_blank">devChallenges.io</a>.
+    </div>
+
+    <script>
+      // DOM Elements
+      const textbox = document.querySelector(".entries");
+      const displayed = document.querySelector(".display");
+      const mistakesDisplay = document.getElementById("mistakes");
+      const triesDisplay = document.getElementById("tries");
+      
+      // Game State Configuration
+      const words = ["example", "javascript", "coding", "challenge"];
+      let currentWord = "";
+      let tryCount = 0;
+
+      // 1. Pure Helper Function: Scrambles any given word string
+      function scrambleWord(word) {
+        let letters = word.split('');
+        let scrambled = "";
+        let usedIndexes = [];
+
+        while (usedIndexes.length < letters.length) {
+          let random = Math.floor(Math.random() * letters.length);
+          if (!usedIndexes.includes(random)) {
+            usedIndexes.push(random);
+            scrambled += letters[random];
+          }
+        }
+        return scrambled;
+      }
+
+      // Syncs the active lights with current try state count
+      function checkLights() {
+        const lights = document.querySelectorAll(".try-lights .light");
+        lights.forEach((light, index) => {
+          if (index >= 5 - tryCount) {
+            light.classList.add("off");
+          } else {
+            light.classList.remove("off");
+          }
+        });
+      }
+
+      // 2. Controller: Sets up the visual state of the game
+      function setupGameRound(pickNewWord = true) {
+        if (pickNewWord) {
+          const randomIndex = Math.floor(Math.random() * words.length);
+          currentWord = words[randomIndex];
+        }
+
+        displayed.innerHTML = scrambleWord(currentWord);
+        mistakesDisplay.innerHTML = "Mistakes: ";
+
+        let inputsHTML = '';
+        for (let i = 0; i < currentWord.length; i++) {
+          inputsHTML += `<input class="input-box" id="box${i}" type="text" placeholder="-" maxlength="1">`;
+        }
+        textbox.innerHTML = inputsHTML;
+
+        checkLights();
+        attachInputListeners();
+      }
+
+      // 3. UI Interactions: Manages input movement and completion events
+      function attachInputListeners() {
+        const inputs = document.querySelectorAll(".entries input");
+
+        inputs.forEach((input, index) => {
+          input.addEventListener("input", () => {
+            if (input.value.length === 1 && index < inputs.length - 1) {
+              inputs[index + 1].focus();
+            }
+            if (index === inputs.length - 1 && input.value.length === 1) {
+              validateUserGuess(inputs);
+            }
+          });
+
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Backspace" && input.value === "" && index > 0) {
+              inputs[index - 1].focus();
+            }
+          });
+        });
+      }
+
+      // 4. Validation Layer
+      function validateUserGuess(inputs) {
+        let userGuess = "";
+        inputs.forEach(input => userGuess += input.value);
+
+        if (userGuess.toLowerCase() === currentWord.toLowerCase()) {
+          tryCount = 0;
+          triesDisplay.innerHTML = tryCount;
+          setupGameRound(true); 
+        } else {
+          tryCount++;
+          triesDisplay.innerHTML = tryCount;
+          checkLights(); 
+
+          if (tryCount >= 5) {
+            tryCount = 0;
+            triesDisplay.innerHTML = tryCount;
+            setupGameRound(true);
+          } else {
+            mistakesDisplay.innerHTML = `Mistakes: ${userGuess}`;
+            inputs.forEach(input => input.value = "");
+            inputs[0].focus(); 
+          }
+        }
+      }
+
+      // Random Button
+      document.getElementById("random").addEventListener("click", () => {
+        tryCount = 0;
+        triesDisplay.innerHTML = tryCount;
+        setupGameRound(true);
+      });
+
+      // Reset Button
+      document.getElementById("reset").addEventListener("click", () => {
+        tryCount = 0;
+        triesDisplay.innerHTML = tryCount;
+        setupGameRound(false); 
+      });
+
+      // Initial Call
+      setupGameRound(true);
+    </script>
+  </body>
+</html>
